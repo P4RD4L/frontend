@@ -5,6 +5,7 @@ import DatePicker from "react-datepicker"
 import "react-datepicker/dist/react-datepicker.css"
 import moment from 'moment'
 import Modal from './components/Modal'
+import PriceHistoryModal from './components/PriceHistoryModal'
 import { RadioGroup } from './components/RadioGroup'
 
 interface ProductProps{
@@ -33,6 +34,7 @@ export default function App() {
   const [searchMarket, setSearchMarket] = useState('')
   const [startDate, setStartDate] = useState<Date | null>(new Date())
   const [openModal, setOpenModal] = useState<boolean>(false)
+  const [openHistoryModal, setOpenHistoryModal] = useState<boolean>(false)
   const [selectedItem, setSelectedItem] = useState<ProductProps>()
   const [value, setValue] = useState<string | null>(null)
   const items: {value: string, label: string}[] = [
@@ -121,9 +123,14 @@ export default function App() {
     }
   }
   
-  async function handleClick(id: ProductProps) {
-    setSelectedItem(id)
+  async function handleClick(product: ProductProps) {
+    setSelectedItem(product)
     setOpenModal(true)
+  }
+
+  async function handleHistoryClick(product: ProductProps) {
+    setSelectedItem(product)
+    setOpenHistoryModal(true)
   }
 
   const filteredMarkets = products.filter((product) => {
@@ -289,22 +296,23 @@ export default function App() {
               <th className="border-4">Mercado</th>
               <th className="border-4">Produto</th>
               <th className="border-4">Preço</th>
-              <th 
-              className="border-4 cursor-pointer" 
+              <th
+              className="border-4 cursor-pointer"
               onClick={() => requestSort('created_at')}>
-                Alteração 
+                Alteração
                 {/* Indicador visual da ordenação */}
                 {sortConfig.key === 'created_at' && (
                   sortConfig.direction === 'ascending' ? ' ▲' : ' ▼'
                 )}
               </th>
+              <th className="border-4">Histórico</th>
             </tr>
           </thead>
           <tbody>
             {sortedItems.map((product, index) => (
               <tr key={index}
-                className="border-collapse border-2 px-4 py-4 items-center"
-                /*onClick={() => handleClick(product)}*/>
+                className="border-collapse border-2 px-4 py-4 items-center cursor-pointer hover:bg-gray-50"
+                onClick={() => handleClick(product)}>
                 <td className="px-4 py-1">{product.market}</td>
                 <td className="px-4 py-1">{product.productRelName + " " + product.brandRelName}</td>
                 <td className="px-4 py-1">
@@ -313,6 +321,17 @@ export default function App() {
                 </td>
                 <td className="px-4 py-1">
                   {moment(product.created_at).format('DD/MM/YYYY, HH:mm')}
+                </td>
+                <td className="px-4 py-1 text-center">
+                  <button
+                    className="text-blue-600 hover:text-blue-800 underline cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleHistoryClick(product);
+                    }}
+                  >
+                    Ver Gráfico
+                  </button>
                 </td>
               </tr>
             ))}
@@ -407,6 +426,16 @@ export default function App() {
             </div>
           </div>
         </Modal>
+
+        <PriceHistoryModal
+          open={openHistoryModal}
+          onClose={() => setOpenHistoryModal(false)}
+          productId={selectedItem?.productId ?? selectedItem?.id ?? ''}
+          productName={selectedItem?.productName}
+          productRelName={selectedItem?.productRelName}
+          brand={selectedItem?.brand}
+          brandRelName={selectedItem?.brandRelName}
+        />
       </main>
     </div>
   )
