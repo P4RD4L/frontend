@@ -87,12 +87,18 @@ export default function App() {
 
     if(!priceRef.current?.value || !marketRef.current?.value) return
 
+    // Usa productRelName/brandRelName como fallback (vêm do endpoint /prices)
+    const productName = selectedItem?.productName ?? selectedItem?.productRelName;
+    const brand = selectedItem?.brand ?? selectedItem?.brandRelName;
+    // IMPORTANTE: usa productId (ID do Product) e não id (ID do Price)
+    const productId = selectedItem?.productId ?? selectedItem?.id;
+
     const response = await api.post("/price", {
       price: parseFloat (priceRef.current?.value.replace(",", ".")),
       market: marketRef.current?.value,
-      id: selectedItem?.id,
-      productName: selectedItem?.productName,
-      brand: selectedItem?.brand
+      id: productId,
+      productName: productName,
+      brand: brand
     })
 
     setProducts(allProducts => [...allProducts, response.data])
@@ -137,8 +143,26 @@ export default function App() {
   const sortedItems = useMemo(() => {
     // Decide qual array usar: o filtrado ou o completo
     const itemsToSort = searchMarket.length > 0 || searchProduct.length > 0 ? filteredMarkets : products;
+
+    // Agrupa por mercado + produto (productRelName) e pega o mais recente (última alteração)
+    const productByMarketAndProduct = new Map<string, ProductProps>();
+
+    itemsToSort.forEach((product) => {
+      // Chave única: mercado + produto (productRelName identifica o produto)
+      const key = `${product.market}|${product.productRelName}`;
+      const currentDate = new Date(product.created_at).getTime();
+
+      // Se não existe essa combinação mercado+produto OU se a data atual é mais recente
+      if (!productByMarketAndProduct.has(key) || currentDate > new Date(productByMarketAndProduct.get(key)!.created_at).getTime()) {
+        productByMarketAndProduct.set(key, product);
+      }
+    });
+
+    // Converte o Map de volta para array
+    const uniqueProducts = Array.from(productByMarketAndProduct.values());
+
     // Cria uma cópia para não modificar o array original
-    const sortableItems = [...itemsToSort];
+    const sortableItems = [...uniqueProducts];
 
     if (sortConfig.key) {
       sortableItems.sort((a, b) => {
@@ -278,10 +302,9 @@ export default function App() {
           </thead>
           <tbody>
             {sortedItems.map((product, index) => (
-              <tr
-              key={index}
-              className="border-collapse border-2 px-4 py-4 items-center"
-              onClick={() => handleClick(product)}>
+              <tr key={index}
+                className="border-collapse border-2 px-4 py-4 items-center"
+                /*onClick={() => handleClick(product)}*/>
                 <td className="px-4 py-1">{product.market}</td>
                 <td className="px-4 py-1">{product.productRelName + " " + product.brandRelName}</td>
                 <td className="px-4 py-1">
@@ -363,8 +386,7 @@ export default function App() {
               type='text'
               className='bg-slate-100 py-3 px-4 rounded-lg border'
               placeholder='Digite o supermercado'
-              defaultValue={searchMarket ? searchMarket : ""}
-              //defaultValue={selectedItem?.market}
+              defaultValue={searchMarket ? searchMarket : (selectedItem?.market ?? "")}
               disabled= {searchMarket ? true : false}
               ref={marketRef}/>
 
